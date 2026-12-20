@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>Agent OS</title>
+    <meta
+      name="description"
+      content="Agent OS is a single-owner control plane for a governed workforce of AI agents."
+    />
+    <meta name="theme-color" content="#080c11" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="application-name" content="Agent OS" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Agent OS" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="modulepreload" href="/agent_os_web.js" />
+  </head>
+  <body>
+    <noscript>
+      <div class="no-script">
+        <strong>Agent OS needs JavaScript and WebAssembly.</strong>
+        <span>Enable both in this browser, then reload the page.</span>
+      </div>
+    </noscript>
+
+    <script type="module" src="/boot.js"></script>
+  </body>
+</html>

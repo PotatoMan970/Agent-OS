@@ -1,0 +1,6 @@
+# The Web Push encryption crate builds against the system OpenSSL. On hosts
+# where pkg-config is unavailable, point openssl-sys at the installed headers
+# and libraries. Override these environment variables to use another prefix.
+[env]
+OPENSSL_INCLUDE_DIR = { value = "/usr/include", force = false }
+OPENSSL_LIB_DIR = { value = "/usr/lib/x86_64-linux-gnu", force = false }

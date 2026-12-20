@@ -1,0 +1,23 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Build output
+/target/
+/apps/web/dist/
+
+# Local runtime data
+/data/
+*.db
+*.db-shm
+*.db-wal
+
+# Reference pack supplied by the owner
+/Agent_OS_Spec_Pack.zip
+/agent_os_spec_pack/
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/

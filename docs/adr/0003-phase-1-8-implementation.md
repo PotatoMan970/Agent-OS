@@ -1,0 +1,32 @@
+# ADR 0003: Phases 1–8 implementation decisions and limits
+
+- **Status:** Accepted and implemented
+- **Date:** 2026-12-18
+- **Related:** ADR 0001 (Rust-first, SQLite), ADR 0002 (phase order)
+
+## Decisions
+
+1. **Owner authentication uses a passphrase, not passkeys.** The owner sets a 12+ character passphrase at first run. It is hashed with Argon2id and verified with a constant-time path. Sessions are random server-side tokens stored hashed in SQLite, sent in an `HttpOnly; SameSite=Lax` cookie (plus `Secure` in production). State-changing requests require an `x-csrf-token` header bound to the session. Five failed logins lock the account for five minutes. The production first-run requires `AGENT_OS_SETUP_TOKEN`. WebAuthn/passkeys and recovery codes are not implemented; this is a deliberate local-first simplification.
+2. **Credentials and VAPID keys use AES-256-GCM** with a key derived from `AGENT_OS_MASTER_KEY` (HKDF-style context separation inside `vault.rs`). Provider credentials, webhook secrets, push subscription keys, and VAPID private keys are stored encrypted. Plaintext never leaves the server after submission.
+3. **Agents are versioned.** Configuration lives in immutable `agent_version` rows; a run pins its version. Owner edits, clones, status changes, and version restores are audited. The main orchestrator is a fixed seeded agent with full internal tools. Specialist templates ship in the binary.
+4. **Durable execution is a Rust-native SQLite engine.** `agent_run` rows hold status, attempt counters, context packs, message transcripts, and pending tool calls. A background worker polls with `available_at`, recovers stale "running" runs after restart, re-queues with bounded retries, and reconciles waiting parents/jobs when children finish. Jobs and workflow graphs use `job_run` with checkpoints in `state_json`.
+5. **Policy lives outside the model.** Risk is a deterministic weighted sum over eight axes stored per tool and configured in owner settings. Default bands: autonomous ≤ 34, controlled ≤ 44, approval ≤ 84, above that high/critical both require approval (critical is flagged). Hard denies cover non-allowlisted tools, non-active agents, denied tools, unsafe shell arguments, private-network URLs, policy-override arguments, privilege escalation, unknown templates, and self-rewrites of the main agent. Approvals are bound to `(tool_id, action_hash)`, expire, are single-use, and are consumed atomically. Arguments that try to assert approval are rejected with `policy_override_attempt`.
+6. **Computer tools have layered boundaries.**
+   - Workspace file tools resolve inside the workspace root, reject `..`, absolute paths, symlinks, and credential-like paths, and cap read/write sizes.
+   - `http.fetch` allows only HTTP(S) public hosts, validates every redirect, resolves DNS itself, rejects blocked addresses, and pins one validated address to close DNS-rebinding gaps.
+   - `browser.open` uses a fresh temporary Chromium profile per call, denies private-network URLs, and locks Chromium's resolver so only the validated host resolves. JavaScript subresources can still load via the browser's own proxy; this is a documented limit of the resolver approach. Page text is marked untrusted.
+   - `shell.exec` allows only a small command allowlist, passes argv without a shell, rejects absolute/`..`/multi-line arguments, clears the environment, uses the workspace as cwd, and runs under `/usr/bin/unshare -Urn --`. The network namespace is isolated; the mount namespace is not. Output and duration are bounded.
+   - `runner.exec` sends an approved command over the runner's outbound WebSocket. The runner validates the allowlist and arguments again and executes in its own workspace with cleared environment and timeout.
+7. **Jobs and workflows are SQLite-backed.** Cron is parsed in Rust and evaluated in an IANA timezone with explicit handling for DST gaps/overlaps. Webhooks use HMAC-SHA256 over the raw body with replay dedupe by event ID. Events are stored with dedupe keys and matched against enabled event-triggered jobs. Workflows support 1–30 steps, acyclic dependencies, per-step attempts, delays, and simple contains/equals conditions over earlier outputs.
+8. **Memory uses FTS5, not pgvector.** Memories carry scope, confidence, sensitivity, source, verification timestamps, and soft-forget status. FTS5 uses the `unicode61` tokenizer. Semantic embedding search and pgvector are not implemented.
+9. **Skills stay quarantined by default.** Owner-created and agent-created skills enter quarantine. Validation records the validation report and activates only the validated version. Revocation removes a skill from agent context. Agents load only owner-approved active versions.
+10. **Web Push is the only outbound channel.** VAPID keys are generated on first key request and stored encrypted. Subscriptions are stored encrypted; sending uses `web-push` 0.11 for VAPID/encryption and the server's rustls HTTP client. Quiet hours and per-category notification toggles are honored for sending. Real delivery to an external push service was not tested here because it needs a public HTTPS page and browser push endpoint.
+11. **Backups are consistent and restores are offline.** `VACUUM INTO` snapshots the database, then a gzip tar archive includes the database, artifacts, workspaces, and a manifest. Checksums are written next to the archive. Restore validates the archive, rejects unsafe paths/links, checks schema version, and keeps a `pre-restore-<stamp>` directory before swapping data. Secrets are excluded from backups on purpose.
+12. **Proactive suggestions are read-only.** The scan detects repeated job failures, quarantined skills, missing specialists, and repeated policy denials. It records suggestions and inbox notifications; it never changes agent configuration or policy. Self-expansion actions remain approval-gated tool calls.
+
+## Consequences and limits
+
+- This is a complete local single-owner implementation, not a multi-tenant or multi-worker cloud deployment.
+- PostgreSQL/pgvector, Temporal, passkeys, and external push delivery remain deviations from the original specification baseline.
+- Chromium is optional for most tests; browser tool tests need a configured binary. Shell tests need Linux unprivileged user namespaces.
+- The local runner trusts its paired host enough to run allowlisted commands there. The runner workspace is a working directory boundary, not a security sandbox.

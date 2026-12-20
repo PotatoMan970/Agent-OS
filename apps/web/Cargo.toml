@@ -1,0 +1,52 @@
+[package]
+name = "agent-os-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+test = false
+doctest = false
+
+[dependencies]
+agent-os-contracts = { path = "../../crates/contracts" }
+console_error_panic_hook = "0.1"
+gloo-net = { version = "0.8.0", default-features = false, features = ["http", "json"] }
+js-sys = "0.3.107"
+leptos = { version = "=0.8.23", features = ["csr"] }
+pulldown-cmark = "0.13"
+serde_json = "1.0"
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4.53"
+web-sys = { version = "0.3.107", features = [
+    "Document",
+    "DomRect",
+    "Element",
+    "Event",
+    "MouseEvent",
+    "EventTarget",
+    "HtmlElement",
+    "Location",
+    "Navigator",
+    "Node",
+    "Notification",
+    "PointerEvent",
+    "NotificationOptions",
+    "NotificationPermission",
+    "PushManager",
+    "PushSubscription",
+    "PushSubscriptionJson",
+    "PushSubscriptionKeys",
+    "PushSubscriptionOptionsInit",
+    "ServiceWorker",
+    "ServiceWorkerContainer",
+    "ServiceWorkerRegistration",
+    "ServiceWorkerState",
+    "Blob",
+    "MessageEvent",
+    "Url",
+    "WebSocket",
+    "Window",
+] }
